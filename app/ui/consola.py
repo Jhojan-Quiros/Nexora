@@ -27,6 +27,7 @@ def _menu_tecnico(sesion: Sesion) -> None:
         ("Tickets sin asignar", mt.tickets_sin_asignar),
         ("Tomar un ticket", lambda: mt.tomar_ticket(sesion)),
         ("Cambiar estado de un ticket", lambda: mt.cambiar_estado(sesion)),
+        ("Agregar comentario de seguimiento", lambda: mt.agregar_comentario(sesion)),
         ("Ver detalle de un ticket", mt.ver_detalle),
         ("Crear un ticket propio", lambda: mt.crear_ticket(sesion)),
         ("Cambiar mi contraseña", lambda: _cambiar_contrasena(sesion)),

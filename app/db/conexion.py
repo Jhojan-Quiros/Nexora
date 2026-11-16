@@ -47,6 +47,8 @@ _MENSAJES_ORACLE = {
     2291: "El registro relacionado no existe.",
     2292: "No se puede eliminar: hay registros que dependen de este.",
     4061: "El paquete se recompiló; repita la operación.",
+    12899: "Un texto supera la longitud máxima permitida.",
+    6502: "Un valor no tiene el formato o la longitud esperada.",
     12541: "No hay un servidor Oracle escuchando en el host/puerto configurado.",
     12514: "El servicio Oracle indicado (DSN) no existe.",
     1017: "Usuario o contraseña de la base de datos incorrectos.",

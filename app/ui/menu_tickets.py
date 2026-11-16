@@ -101,6 +101,24 @@ def cambiar_estado(sesion: Sesion) -> None:
     ui.exito(f"Ticket #{id_ticket} ahora está {nuevo}.")
 
 
+def agregar_comentario(sesion: Sesion) -> None:
+    """RF-07: comentario de seguimiento del técnico."""
+    id_ticket = ui.pedir_entero("ID del ticket")
+    datos = Tickets.obtener(id_ticket)
+    if not datos:
+        ui.aviso("El ticket no existe.")
+        return
+    if not sesion.es_admin and datos["ID_TECNICO"] != sesion.id_tecnico:
+        ui.aviso("Solo puede comentar los tickets asignados a usted.")
+        return
+    texto = ui.pedir_texto("Comentario")
+    if len(texto) > 1000:
+        ui.aviso("El comentario supera los 1000 caracteres.")
+        return
+    Tickets.comentar(id_ticket, sesion.id_tecnico, texto)
+    ui.exito(f"Comentario registrado en el ticket #{id_ticket}.")
+
+
 def modificar_ticket(sesion: Sesion) -> None:
     id_ticket = ui.pedir_entero("ID del ticket")
     datos = Tickets.obtener(id_ticket)

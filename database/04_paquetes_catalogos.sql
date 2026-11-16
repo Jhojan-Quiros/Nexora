@@ -360,19 +360,29 @@ CREATE OR REPLACE PACKAGE BODY pkg_empleado AS
       SELECT id_asig_licencia
         FROM asignacion_licencia
        WHERE id_empleado = p_id;
-    v_actual      empleado.activo%TYPE;
-    v_id_tecnico  tecnico.id_tecnico%TYPE;
-    v_reasignados NUMBER;
+    v_actual       empleado.activo%TYPE;
+    v_depto_activo departamento.activo%TYPE;
+    v_id_tecnico   tecnico.id_tecnico%TYPE;
+    v_reasignados  NUMBER;
   BEGIN
     IF p_activo IS NULL OR UPPER(p_activo) NOT IN ('S','N') THEN
       pkg_utilidades.pr_error(pkg_utilidades.c_err_validacion, 'El indicador de activo debe ser S o N.');
     END IF;
     BEGIN
-      SELECT activo INTO v_actual FROM empleado WHERE id_empleado = p_id;
+      SELECT e.activo, d.activo INTO v_actual, v_depto_activo
+        FROM empleado e
+        JOIN departamento d ON d.id_departamento = e.id_departamento
+       WHERE e.id_empleado = p_id;
     EXCEPTION
       WHEN NO_DATA_FOUND THEN
         pkg_utilidades.pr_error(pkg_utilidades.c_err_no_existe, 'El empleado con id ' || p_id || ' no existe.');
     END;
+
+    -- Corrección: no se reactiva un empleado cuyo departamento está inactivo
+    IF UPPER(p_activo) = 'S' AND v_actual = 'N' AND v_depto_activo = 'N' THEN
+      pkg_utilidades.pr_error(pkg_utilidades.c_err_regla,
+        'El departamento del empleado está inactivo. Actívelo o cambie de departamento primero.');
+    END IF;
 
     IF UPPER(p_activo) = 'N' AND v_actual = 'S' THEN
       FOR r IN c_equipos LOOP

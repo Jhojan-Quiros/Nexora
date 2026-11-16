@@ -37,6 +37,8 @@ class SeccionTickets(Seccion):
             b.boton("Tomar ticket", self.tomar)
         if self.modo in ("admin", "tecnico"):
             b.boton("Cambiar estado", self.cambiar_estado)
+        if self.sesion.es_tecnico:
+            b.boton("Agregar comentario", self.comentar)
         b.boton("Editar", self.editar)
         if self.modo == "admin":
             b.boton("Eliminar", self.eliminar, "Peligro.TButton")
@@ -139,7 +141,19 @@ class SeccionTickets(Seccion):
     def detalle(self) -> None:
         fila = self._seleccion()
         if fila:
-            DetalleTicket(self, fila["ID_TICKET"])
+            DetalleTicket(self, fila["ID_TICKET"], self.sesion)
+            self.refrescar()
+
+    def comentar(self) -> None:
+        """RF-07: el técnico registra un comentario de seguimiento."""
+        fila = self._seleccion()
+        if not fila:
+            return
+        if self.modo == "tecnico" and fila.get("ID_TECNICO") != self.sesion.id_tecnico:
+            messagebox.showwarning("No permitido", "Solo puede comentar los tickets asignados a usted.", parent=self)
+            return
+        if pedir_comentario(self, fila["ID_TICKET"], self.sesion.id_tecnico):
+            self.refrescar()
 
     def asignar(self) -> None:
         fila = self._seleccion()
@@ -224,6 +238,19 @@ class SeccionTickets(Seccion):
                 self.refrescar()
 
 
+def pedir_comentario(ventana: tk.Misc, id_ticket: int, id_tecnico: int) -> bool:
+    """Pide el texto del comentario y lo registra. Devuelve True si se guardó."""
+    d = pedir(ventana, f"Comentario de seguimiento - ticket #{id_ticket}",
+              [Campo("texto", "Comentario (máximo 1000 caracteres)", "multilinea")], "Registrar")
+    if not d:
+        return False
+    if len(d["texto"]) > 1000:
+        messagebox.showwarning("Revise", "El comentario supera los 1000 caracteres.", parent=ventana)
+        return False
+    return ejecutar(ventana, lambda: Tickets.comentar(id_ticket, id_tecnico, d["texto"]),
+                    "Comentario registrado.") is not None
+
+
 class DetalleTicket(tk.Toplevel):
     """Ficha completa del ticket con su bitácora de seguimiento."""
 
@@ -232,10 +259,11 @@ class DetalleTicket(tk.Toplevel):
               ("Equipo", "NUMERO_SERIE"), ("Creado", "FECHA_CREACION"), ("Cerrado", "FECHA_CIERRE"),
               ("Horas de resolución", "HORAS_RESOLUCION")]
 
-    def __init__(self, padre: tk.Misc, id_ticket: int) -> None:
+    def __init__(self, padre: tk.Misc, id_ticket: int, sesion=None) -> None:
         datos = ejecutar(padre, lambda: Tickets.obtener(id_ticket))
-        comentarios = ejecutar(padre, lambda: Tickets.comentarios(id_ticket))
         super().__init__(padre)
+        self.id_ticket = id_ticket
+        self.sesion = sesion
         self.title(f"Ticket #{id_ticket}")
         self.configure(bg=e.FONDO)
         self.transient(padre.winfo_toplevel())
@@ -264,10 +292,25 @@ class DetalleTicket(tk.Toplevel):
         texto.pack(fill="x", pady=(4, 12))
 
         ttk.Label(marco, text="Seguimiento", font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
-        tabla = Tabla(marco, [Columna("FECHA", "Fecha", 130), Columna("TECNICO", "Técnico", 170),
-                              Columna("TEXTO", "Comentario", 380)])
-        tabla.pack(fill="both", expand=True, pady=(4, 10))
-        if comentarios is not None and comentarios is not True:
-            tabla.cargar(comentarios, "Sin comentarios todavía.")
-        ttk.Button(marco, text="Cerrar", command=self.destroy).pack(anchor="e")
+        self.tabla = Tabla(marco, [Columna("FECHA", "Fecha", 130), Columna("TECNICO", "Técnico", 170),
+                                   Columna("TEXTO", "Comentario", 380)])
+        self.tabla.pack(fill="both", expand=True, pady=(4, 10))
+        self._cargar_comentarios()
+
+        botones = ttk.Frame(marco)
+        botones.pack(fill="x")
+        if sesion is not None and sesion.es_tecnico and datos["ESTADO"] != "CERRADO":
+            ttk.Button(botones, text="+ Agregar comentario", style="Primario.TButton",
+                       command=self.comentar).pack(side="left")
+        ttk.Button(botones, text="Cerrar", command=self.destroy).pack(side="right")
         centrar(self, 760, 640)
+        self.wait_window()
+
+    def _cargar_comentarios(self) -> None:
+        comentarios = ejecutar(self, lambda: Tickets.comentarios(self.id_ticket))
+        if comentarios is not None and comentarios is not True:
+            self.tabla.cargar(comentarios, "Sin comentarios todavía.")
+
+    def comentar(self) -> None:
+        if pedir_comentario(self, self.id_ticket, self.sesion.id_tecnico):
+            self._cargar_comentarios()

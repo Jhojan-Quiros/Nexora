@@ -303,7 +303,7 @@ def menu_asignaciones() -> None:
 
 # ================================================================ TICKETS
 def menu_tickets(sesion: Sesion) -> None:
-    ui.ejecutar_menu("Tickets", [
+    opciones = [
         ("Consultar con filtros", mt.filtrar_tickets),
         ("Ver detalle", mt.ver_detalle),
         ("Sin asignar", mt.tickets_sin_asignar),
@@ -313,7 +313,10 @@ def menu_tickets(sesion: Sesion) -> None:
         ("Crear ticket a nombre de un empleado", lambda: mt.crear_ticket(sesion, para_otro=True)),
         ("Modificar ticket", lambda: mt.modificar_ticket(sesion)),
         ("Eliminar ticket creado por error", mt.eliminar_ticket),
-    ])
+    ]
+    if sesion.es_tecnico:
+        opciones.append(("Agregar comentario de seguimiento", lambda: mt.agregar_comentario(sesion)))
+    ui.ejecutar_menu("Tickets", opciones)
 
 
 # ================================================================ PANEL
