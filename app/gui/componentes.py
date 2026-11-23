@@ -132,7 +132,7 @@ class Tabla(ttk.Frame):
 class Campo:
     clave: str
     etiqueta: str
-    tipo: str = "texto"          # texto | contrasena | multilinea | opciones | catalogo | fecha
+    tipo: str = "texto"          # texto | contrasena | multilinea | opciones | catalogo | fecha | entero
     opciones: Sequence[Any] = field(default_factory=tuple)  # catalogo: [(id, texto), ...]
     valor: Any = None
     obligatorio: bool = True
@@ -223,6 +223,10 @@ class Formulario(tk.Toplevel):
             return None
         if campo.tipo == "catalogo":
             return next(i for i, t in campo.opciones if t == texto)
+        if campo.tipo == "entero":
+            if not texto.isdigit() or int(texto) <= 0:
+                raise ValueError(f"«{campo.etiqueta}» debe ser un número entero mayor que cero.")
+            return int(texto)
         if campo.tipo == "fecha":
             try:
                 return datetime.strptime(texto, "%d/%m/%Y").date()

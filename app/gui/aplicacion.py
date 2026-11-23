@@ -9,6 +9,7 @@ from app.gui import estilos as e
 from app.gui.componentes import Campo, centrar, ejecutar, pedir
 from app.gui.secciones import (SeccionAsignaciones, SeccionDepartamentos, SeccionEmpleados, SeccionEquipos,
                                SeccionPanel, SeccionTecnicos)
+from app.gui.licencias import SeccionLicencias
 from app.gui.tickets import SeccionTickets
 from app.servicios.soporte import Seguridad, Sesion
 
@@ -116,6 +117,7 @@ class PantallaPrincipal(tk.Frame):
                 ("Técnicos", lambda p: SeccionTecnicos(p, s)),
                 ("Equipos", lambda p: SeccionEquipos(p, s)),
                 ("Asignación de equipos", lambda p: SeccionAsignaciones(p, s)),
+                ("Licencias", lambda p: SeccionLicencias(p, s)),
             ]
         if s.es_tecnico:
             return [("Mis tickets", lambda p: SeccionTickets(p, s, "tecnico"))]

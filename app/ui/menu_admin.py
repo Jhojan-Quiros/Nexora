@@ -1,7 +1,8 @@
-"""Menú del administrador de TI (RF-01, RF-02, RF-03, RF-05, RF-06)."""
+"""Menú del administrador de TI (RF-01, RF-02, RF-03, RF-05, RF-06, RF-08, RF-09)."""
 from __future__ import annotations
 
-from app.servicios.catalogos import AsignacionEquipos, Departamentos, Empleados, Equipos, Tecnicos
+from app.servicios.catalogos import (AsignacionEquipos, AsignacionLicencias, Departamentos, Empleados, Equipos,
+                                     Licencias, Tecnicos)
 from app.servicios.soporte import Panel, Sesion
 from app.ui import menu_tickets as mt
 from app.ui import utilidades as ui
@@ -301,6 +302,110 @@ def menu_asignaciones() -> None:
     ])
 
 
+# ================================================================ LICENCIAS (RF-08, RF-09)
+COLUMNAS_LICENCIA = ["ID_LICENCIA", "SOFTWARE", "PROVEEDOR", "FECHA_VENCIMIENTO", "DIAS_RESTANTES",
+                     "CANTIDAD", "ASIGNADAS", "DISPONIBLES", "ESTADO_LICENCIA"]
+
+
+def _listar_licencias() -> None:
+    ui.mostrar_tabla(Licencias.listar(), COLUMNAS_LICENCIA)
+
+
+def _licencias_por_vencer() -> None:
+    dias = ui.pedir_entero("Días hacia adelante", actual=30)
+    ui.mostrar_tabla(Licencias.por_vencer(dias), COLUMNAS_LICENCIA,
+                     vacio=f"Ninguna licencia vence en los próximos {dias} días.")
+
+
+def _pedir_cantidad(actual: int | None = None) -> int:
+    while True:
+        cantidad = ui.pedir_entero("Cantidad de puestos", actual=actual)
+        if cantidad and cantidad > 0:
+            return cantidad
+        ui.aviso("La cantidad debe ser mayor que cero.")
+
+
+def _registrar_licencia() -> None:
+    software = ui.pedir_texto("Software")
+    proveedor = ui.pedir_texto("Proveedor")
+    clave = ui.pedir_texto("Clave de activación")
+    vence = ui.pedir_fecha("Fecha de vencimiento")
+    cantidad = _pedir_cantidad()
+    nuevo = Licencias.registrar(software, proveedor, clave, vence, cantidad)
+    ui.exito(f"Licencia registrada con id {nuevo}.")
+
+
+def _modificar_licencia() -> None:
+    id_licencia = ui.pedir_entero("ID de la licencia")
+    actual = Licencias.obtener(id_licencia)
+    if not actual:
+        ui.aviso("La licencia no existe.")
+        return
+    print("  (ENTER conserva el valor actual)")
+    software = ui.pedir_texto("Software", actual=actual["SOFTWARE"])
+    proveedor = ui.pedir_texto("Proveedor", actual=actual["PROVEEDOR"])
+    clave = ui.pedir_texto("Clave de activación", actual=actual["CLAVE"])
+    vence = ui.pedir_fecha("Fecha de vencimiento", actual=actual["FECHA_VENCIMIENTO"].date())
+    cantidad = _pedir_cantidad(actual["CANTIDAD"])
+    Licencias.modificar(id_licencia, software, proveedor, clave, vence, cantidad)
+    ui.exito("Licencia actualizada.")
+
+
+def _eliminar_licencia() -> None:
+    id_licencia = ui.pedir_entero("ID de la licencia")
+    if ui.confirmar("¿Eliminar definitivamente? Solo funciona si no tiene puestos asignados"):
+        Licencias.eliminar(id_licencia)
+        ui.exito("Licencia eliminada.")
+
+
+def _asignar_licencia() -> None:
+    _listar_licencias()
+    id_licencia = ui.pedir_entero("ID de la licencia")
+    destino = ui.pedir_opcion("Asignar a", ("EMPLEADO", "EQUIPO"))
+    if destino == "EMPLEADO":
+        id_empleado = ui.pedir_entero("ID del empleado")
+        AsignacionLicencias.asignar_a_empleado(id_licencia, id_empleado)
+    else:
+        id_equipo = ui.pedir_entero("ID del equipo")
+        AsignacionLicencias.asignar_a_equipo(id_licencia, id_equipo)
+    ui.exito("Puesto de licencia asignado.")
+
+
+def _ver_puestos() -> None:
+    id_licencia = ui.pedir_entero("ID de la licencia (ENTER = todas)", obligatorio=False)
+    ui.mostrar_tabla(AsignacionLicencias.listar(id_licencia),
+                     ["ID_ASIG_LICENCIA", "SOFTWARE", "DESTINO", "ASIGNADA_A", "FECHA_ASIGNACION",
+                      "FECHA_VENCIMIENTO"], vacio="No hay puestos asignados.")
+
+
+def _revocar_puesto() -> None:
+    _ver_puestos()
+    id_asignacion = ui.pedir_entero("ID de la asignación a revocar")
+    if ui.confirmar("¿Revocar ese puesto?"):
+        AsignacionLicencias.revocar(id_asignacion)
+        ui.exito("Puesto revocado.")
+
+
+def _revocar_vencidas() -> None:
+    if ui.confirmar("¿Liberar todos los puestos de licencias vencidas?"):
+        total = AsignacionLicencias.revocar_vencidas()
+        ui.exito(f"Se liberaron {total} puesto(s).")
+
+
+def menu_licencias() -> None:
+    ui.ejecutar_menu("Licencias de software", [
+        ("Listar licencias", _listar_licencias),
+        ("Licencias por vencer (RF-09)", _licencias_por_vencer),
+        ("Registrar licencia", _registrar_licencia),
+        ("Modificar licencia", _modificar_licencia),
+        ("Eliminar licencia", _eliminar_licencia),
+        ("Asignar a empleado o equipo (RF-08)", _asignar_licencia),
+        ("Ver puestos asignados", _ver_puestos),
+        ("Revocar un puesto", _revocar_puesto),
+        ("Liberar puestos de licencias vencidas", _revocar_vencidas),
+    ])
+
+
 # ================================================================ TICKETS
 def menu_tickets(sesion: Sesion) -> None:
     opciones = [
@@ -343,6 +448,7 @@ def menu_principal(sesion: Sesion, cambiar_contrasena) -> None:
         ("Técnicos", ui.submenu(menu_tecnicos)),
         ("Equipos", ui.submenu(menu_equipos)),
         ("Asignación de equipos", ui.submenu(menu_asignaciones)),
+        ("Licencias", ui.submenu(menu_licencias)),
         ("Tickets", ui.submenu(lambda: menu_tickets(sesion))),
         ("Cambiar mi contraseña", cambiar_contrasena),
     ])
