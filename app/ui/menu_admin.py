@@ -1,9 +1,9 @@
-"""Menú del administrador de TI (RF-01, RF-02, RF-03, RF-05, RF-06, RF-08, RF-09)."""
+"""Menú del administrador de TI (RF-01, RF-02, RF-03, RF-05, RF-06, RF-08 a RF-11)."""
 from __future__ import annotations
 
 from app.servicios.catalogos import (AsignacionEquipos, AsignacionLicencias, Departamentos, Empleados, Equipos,
                                      Licencias, Tecnicos)
-from app.servicios.soporte import Panel, Sesion
+from app.servicios.soporte import Panel, Reportes, Sesion
 from app.ui import menu_tickets as mt
 from app.ui import utilidades as ui
 
@@ -424,6 +424,54 @@ def menu_tickets(sesion: Sesion) -> None:
     ui.ejecutar_menu("Tickets", opciones)
 
 
+# ================================================================ REPORTES (RF-10, RF-11)
+NOMBRES_REPORTE = {
+    "TECNICOS": "Tickets por técnico",
+    "ESTADOS": "Tickets por estado",
+    "RESOLUCION": "Tiempo promedio de resolución",
+    "EQUIPOS_DEPARTAMENTO": "Equipos por departamento",
+    "LICENCIAS_VENCER": "Licencias próximas a vencer",
+}
+
+
+def _elegir_reporte() -> tuple[str, int]:
+    nombre = ui.pedir_opcion("Reporte", list(NOMBRES_REPORTE.values()))
+    codigo = next(c for c, n in NOMBRES_REPORTE.items() if n == nombre)
+    dias = ui.pedir_entero("Días hacia adelante", actual=30) if codigo == "LICENCIAS_VENCER" else 30
+    return codigo, dias
+
+
+def _ver_reporte() -> None:
+    codigo, dias = _elegir_reporte()
+    resultado = Reportes.generar(codigo, dias)
+    columnas = [c for c in resultado.columnas if not c.startswith("ID_")]
+    ui.titulo(NOMBRES_REPORTE[codigo])
+    ui.mostrar_tabla(resultado, columnas, vacio="El reporte no tiene datos.")
+    if resultado.filas and ui.confirmar("¿Exportar este reporte a CSV?"):
+        _guardar_csv(codigo, dias)
+
+
+def _guardar_csv(codigo: str, dias: int) -> None:
+    from datetime import date
+
+    sugerido = f"reporte_{codigo.lower()}_{date.today():%Y%m%d}.csv"
+    ruta = ui.pedir_texto("Archivo destino", actual=sugerido)
+    filas = Reportes.exportar_csv(codigo, ruta, dias)
+    ui.exito(f"Se guardaron {filas} fila(s) en {ruta}")
+
+
+def _exportar_reporte() -> None:
+    codigo, dias = _elegir_reporte()
+    _guardar_csv(codigo, dias)
+
+
+def menu_reportes() -> None:
+    ui.ejecutar_menu("Reportes", [
+        ("Ver un reporte (RF-10)", _ver_reporte),
+        ("Exportar un reporte a CSV (RF-11)", _exportar_reporte),
+    ])
+
+
 # ================================================================ PANEL
 def panel_resumen() -> None:
     datos = Panel.resumen()
@@ -449,6 +497,7 @@ def menu_principal(sesion: Sesion, cambiar_contrasena) -> None:
         ("Equipos", ui.submenu(menu_equipos)),
         ("Asignación de equipos", ui.submenu(menu_asignaciones)),
         ("Licencias", ui.submenu(menu_licencias)),
+        ("Reportes", ui.submenu(menu_reportes)),
         ("Tickets", ui.submenu(lambda: menu_tickets(sesion))),
         ("Cambiar mi contraseña", cambiar_contrasena),
     ])

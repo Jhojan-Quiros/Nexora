@@ -130,12 +130,26 @@ class Reportes:
 
     @staticmethod
     def exportar_csv(tipo: str, ruta: str, dias: int = 30) -> int:
-        """Guarda el reporte en un archivo CSV (UTF-8 con BOM para Excel). Devuelve las filas escritas."""
+        """Guarda el reporte en un archivo CSV (UTF-8 con BOM para Excel). Devuelve las filas escritas.
+
+        Se usa punto y coma como separador y coma decimal, como espera Excel en español;
+        las fechas se escriben como dd/mm/aaaa.
+        """
         import csv
+        from datetime import date, datetime
+
+        def celda(valor: object) -> object:
+            if isinstance(valor, datetime):
+                return valor.strftime("%d/%m/%Y %H:%M") if (valor.hour or valor.minute) else valor.strftime("%d/%m/%Y")
+            if isinstance(valor, date):
+                return valor.strftime("%d/%m/%Y")
+            if isinstance(valor, float):
+                return f"{valor:.2f}".replace(".", ",")
+            return "" if valor is None else valor
 
         resultado = Reportes.generar(tipo, dias)
         with open(ruta, "w", newline="", encoding="utf-8-sig") as archivo:
-            escritor = csv.writer(archivo)
+            escritor = csv.writer(archivo, delimiter=";")
             escritor.writerow(resultado.columnas)
-            escritor.writerows(resultado.filas)
+            escritor.writerows([celda(v) for v in fila] for fila in resultado.filas)
         return len(resultado)
