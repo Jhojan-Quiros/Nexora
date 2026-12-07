@@ -1,4 +1,8 @@
-"""Configuración de la conexión, leída de variables de entorno o del archivo .env."""
+"""Configuración de la conexión, leída de variables de entorno o del archivo .env.
+
+La contraseña de la base de datos NO tiene valor por defecto en el código: debe
+estar en el archivo .env (que no se publica en el repositorio).
+"""
 from __future__ import annotations
 
 import os
@@ -22,6 +26,6 @@ class Configuracion:
 
 CONFIG = Configuracion(
     usuario=os.getenv("NEXORA_DB_USER", "nexora"),
-    contrasena=os.getenv("NEXORA_DB_PASSWORD", "Nexora2026"),
+    contrasena=os.getenv("NEXORA_DB_PASSWORD", ""),
     dsn=os.getenv("NEXORA_DB_DSN", "localhost:1521/XEPDB1"),
 )

@@ -16,6 +16,8 @@ from app.servicios.soporte import Seguridad, Sesion
 
 
 NOMBRE_ROL = {"ADMIN": "Administrador", "TECNICO": "Técnico", "EMPLEADO": "Empleado"}
+MAX_INTENTOS = 3          # intentos fallidos antes de bloquear el formulario
+SEGUNDOS_BLOQUEO = 30
 
 
 # ======================================================================= LOGIN
@@ -45,8 +47,25 @@ class PantallaLogin(tk.Frame):
         self.boton.pack(fill="x", pady=(6, 0), ipady=4)
         self.mensaje = tk.Label(tarjeta, text="", bg=e.BLANCO, fg=e.ROJO, wraplength=280)
         self.mensaje.pack(pady=(12, 0))
+        self.fallidos = 0
+        self.bloqueado = False
+
+    def _bloquear(self, restantes: int) -> None:
+        """Tras varios intentos fallidos se bloquea el ingreso unos segundos (fuerza bruta)."""
+        if restantes <= 0:
+            self.bloqueado = False
+            self.fallidos = 0
+            self.boton.state(["!disabled"])
+            self.mensaje.configure(text="Puede intentarlo de nuevo.")
+            return
+        self.bloqueado = True
+        self.boton.state(["disabled"])
+        self.mensaje.configure(text=f"Demasiados intentos fallidos. Espere {restantes} s.")
+        self.after(1000, lambda: self._bloquear(restantes - 1))
 
     def ingresar(self) -> None:
+        if self.bloqueado:
+            return
         usuario, contrasena = self.usuario.get().strip(), self.contrasena.get()
         if not usuario or not contrasena:
             self.mensaje.configure(text="Escriba su usuario y contraseña.")
@@ -56,11 +75,14 @@ class PantallaLogin(tk.Frame):
         try:
             sesion = Seguridad.iniciar_sesion(usuario, contrasena)
         except (ErrorNegocio, ErrorBaseDatos) as exc:
-            self.mensaje.configure(text=str(exc))
-            self.contrasena.set("")
-            return
-        finally:
             self.boton.state(["!disabled"])
+            self.contrasena.set("")
+            self.fallidos += 1
+            if isinstance(exc, ErrorNegocio) and self.fallidos >= MAX_INTENTOS:
+                self._bloquear(SEGUNDOS_BLOQUEO)
+            else:
+                self.mensaje.configure(text=str(exc))
+            return
         self.raiz.abrir_sesion(sesion)
 
 

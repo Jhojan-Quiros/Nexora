@@ -76,6 +76,8 @@ class BaseDatos:
     def conectar(self) -> None:
         if self._conexion is not None:
             return
+        if not CONFIG.contrasena:
+            raise ErrorBaseDatos("Falta NEXORA_DB_PASSWORD. Copie .env.example como .env y complete los datos.")
         try:
             self._conexion = oracledb.connect(
                 user=CONFIG.usuario, password=CONFIG.contrasena, dsn=CONFIG.dsn

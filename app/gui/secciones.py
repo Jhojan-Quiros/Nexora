@@ -7,7 +7,7 @@ from tkinter import messagebox, ttk
 from app.gui import estilos as e
 from app.gui.componentes import (BarraBotones, Campo, Columna, Encabezado, Kpi, Tabla, ejecutar,
                                  pedir, requiere_seleccion)
-from app.servicios.catalogos import AsignacionEquipos, Departamentos, Empleados, Equipos, Tecnicos
+from app.servicios.catalogos import AsignacionEquipos, Departamentos, Empleados, Equipos, Licencias, Tecnicos
 from app.servicios.soporte import Panel, Sesion
 
 
@@ -49,7 +49,7 @@ class SeccionPanel(Seccion):
 
     def construir(self) -> None:
         self.barra.boton("Actualizar", self.refrescar)
-        rejilla = ttk.Frame(self)
+        rejilla = self.rejilla = ttk.Frame(self)
         rejilla.pack(fill="x")
         definiciones = [
             ("abiertos", "Tickets abiertos", e.AZUL),
@@ -60,6 +60,8 @@ class SeccionPanel(Seccion):
             ("equipos_disponibles", "Equipos disponibles", e.AZUL),
             ("licencias_por_vencer", "Licencias por vencer (30 días)", e.ROJO),
         ]
+        self.aviso = tk.Label(self, text="", bg="#FDECEA", fg=e.ROJO, anchor="w", justify="left",
+                              padx=14, pady=8, wraplength=900)
         self.kpis: dict[str, Kpi] = {}
         for i, (clave, texto, color) in enumerate(definiciones):
             tarjeta = Kpi(rejilla, texto, color)
@@ -85,6 +87,15 @@ class SeccionPanel(Seccion):
             return
         for clave, tarjeta in self.kpis.items():
             tarjeta.poner(datos.get(clave))
+        # Alerta de licencias próximas a vencer (RF-09)
+        por_vencer = ejecutar(self, lambda: Licencias.por_vencer(30))
+        if por_vencer is not None and por_vencer is not True and len(por_vencer):
+            detalle = ", ".join(f"{x['SOFTWARE']} ({x['DIAS_RESTANTES']} d)"
+                                for x in por_vencer.como_diccionarios())
+            self.aviso.configure(text=f"⚠ Licencias que vencen en los próximos 30 días: {detalle}")
+            self.aviso.pack(fill="x", before=self.rejilla, pady=(0, 12))
+        else:
+            self.aviso.pack_forget()
         resultado = ejecutar(self, Panel.tickets_por_tecnico)
         if resultado is not None:
             self.tabla.cargar(resultado)
