@@ -38,6 +38,28 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN DBMS_OUTPUT.PUT_LINE('OK regla -> ' || SQLERRM);
 END;
 /
+DECLARE v_id NUMBER;
+BEGIN
+  pkg_asignacion_licencia.pr_asignar(1, 5, NULL, v_id);  -- licencia repetida para el mismo empleado
+EXCEPTION WHEN OTHERS THEN DBMS_OUTPUT.PUT_LINE('OK regla -> ' || SQLERRM);
+END;
+/
+DECLARE v_id NUMBER;
+BEGIN
+  pkg_comentario.pr_guardar(v_id, 3, 2, 'Comentario en ticket cerrado');  -- ticket CERRADO
+EXCEPTION WHEN OTHERS THEN DBMS_OUTPUT.PUT_LINE('OK regla -> ' || SQLERRM);
+END;
+/
+BEGIN
+  pkg_departamento.pr_cambiar_activo(1, 'N');  -- departamento con empleados activos
+EXCEPTION WHEN OTHERS THEN DBMS_OUTPUT.PUT_LINE('OK regla -> ' || SQLERRM);
+END;
+/
+BEGIN
+  pkg_ticket.pr_cambiar_estado(6, 'EN_PROCESO');  -- ticket sin técnico
+EXCEPTION WHEN OTHERS THEN DBMS_OUTPUT.PUT_LINE('OK regla -> ' || SQLERRM);
+END;
+/
 ROLLBACK;
 
 -- 3) Cursores de referencia, como los consume la aplicación
@@ -84,6 +106,11 @@ SELECT name AS paquete, COUNT(*) AS cursores
    AND REGEXP_LIKE(text, '^\s*CURSOR\s+c_', 'i')
  GROUP BY ROLLUP(name)
  ORDER BY name;
+
+-- Índices del esquema (llaves primarias, únicas, de llaves foráneas y de filtro)
+SELECT uniqueness, COUNT(*) AS indices
+  FROM user_indexes
+ GROUP BY ROLLUP(uniqueness);
 
 -- Objetos inválidos (debe devolver 0 filas)
 SELECT object_name, object_type FROM user_objects WHERE status = 'INVALID';

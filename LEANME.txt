@@ -1,0 +1,232 @@
+==========================================================================
+ NEXORA TECHNOLOGIES S.A.
+ Sistema de Gestión de Soporte TI y Activos
+ LEANME - Guía paso a paso para instalar y ejecutar el programa
+==========================================================================
+
+Esta guía parte de cero: una computadora con Windows 10/11 (también sirve
+Linux o macOS; las diferencias se indican con "Linux/macOS").
+
+--------------------------------------------------------------------------
+ 0. QUÉ SE NECESITA ANTES DE EMPEZAR
+--------------------------------------------------------------------------
+  1. Git ........................ https://git-scm.com/downloads
+  2. Oracle Database, una de estas ediciones:
+       - Oracle Database 21c Express Edition (XE)
+       - Oracle Database 23ai Free
+       - Oracle Database 19c
+     Durante la instalación anote la contraseña de SYSTEM.
+  3. Oracle SQL Developer ......... https://www.oracle.com/database/sqldeveloper/
+  4. Python 3.11 o superior ...... https://www.python.org/downloads/
+       - En Windows marque la casilla "Add python.exe to PATH".
+       - El instalador de python.org ya incluye Tkinter (interfaz gráfica).
+       - Linux: si falta Tkinter instale el paquete python3-tk.
+
+  Para comprobar que todo quedó instalado, abra una terminal
+  (PowerShell o Símbolo del sistema) y escriba:
+
+      git --version
+      python --version          (Linux/macOS: python3 --version)
+
+  Ambos comandos deben mostrar un número de versión.
+
+--------------------------------------------------------------------------
+ 1. OBTENER EL PROYECTO
+--------------------------------------------------------------------------
+  Abra una terminal en la carpeta donde quiere guardar el proyecto:
+
+      git clone https://github.com/Jhojan-Quiros/Nexora.git
+      cd Nexora
+
+  (Si ya tiene la carpeta del proyecto, solo entre a ella con "cd".)
+
+--------------------------------------------------------------------------
+ 2. VERIFICAR QUE ORACLE ESTÁ ENCENDIDO
+--------------------------------------------------------------------------
+  Windows: abra "Servicios" (tecla Windows, escriba services.msc) y
+  confirme que estos servicios estén "En ejecución":
+      - OracleServiceXE   (o OracleServiceFREE / OracleServiceORCL)
+      - OracleOraDB21Home1TNSListener (o el listener de su versión)
+  Si alguno está detenido: clic derecho > Iniciar.
+
+--------------------------------------------------------------------------
+ 3. CREAR EL USUARIO NEXORA EN LA BASE DE DATOS (una sola vez)
+--------------------------------------------------------------------------
+  1. Abra SQL Developer.
+  2. Cree una conexión como administrador:
+        Nombre ............ SYSTEM
+        Usuario ........... system
+        Contraseña ........ la que definió al instalar Oracle
+        Host .............. localhost
+        Puerto ............ 1521
+        SID ............... XE   (23ai Free: FREE   |   19c: ORCL)
+     Pulse "Probar"; debe decir "Correcto". Luego "Conectar".
+  3. Menú Archivo > Abrir > database\00_crear_usuario.sql
+  4. Presione F5 (Ejecutar script).
+  5. Al final, en la pestaña "Salida de script", aparece algo como:
+
+        LISTO. Conéctese como nexora / Nexora2026 usando
+          Tipo de conexión: Nombre del servicio = XEPDB1
+          En el .env: NEXORA_DB_DSN=localhost:1521/XEPDB1
+
+     ANOTE ese nombre de servicio (XEPDB1, FREEPDB1, ORCLPDB, ...).
+     Se usará en los pasos 4 y 8.
+
+--------------------------------------------------------------------------
+ 4. CREAR LA CONEXIÓN NEXORA EN SQL DEVELOPER
+--------------------------------------------------------------------------
+  Nueva conexión (botón verde "+"):
+        Nombre ................ NEXORA
+        Usuario ............... nexora
+        Contraseña ............ Nexora2026
+        Host .................. localhost
+        Puerto ................ 1521
+        Nombre del servicio ... el que anotó en el paso 3 (ej. XEPDB1)
+  Pulse "Probar" (debe decir "Correcto"), luego "Guardar" y "Conectar".
+
+--------------------------------------------------------------------------
+ 5. INSTALAR EL ESQUEMA (tablas, vistas, paquetes, triggers y datos)
+--------------------------------------------------------------------------
+  1. Con la conexión NEXORA abierta: Archivo > Abrir > database\instalar.sql
+  2. Verifique arriba a la derecha que la conexión seleccionada sea NEXORA.
+  3. Presione F5.
+  4. El script ejecuta en orden los archivos 01 a 08 y crea:
+        9 tablas, 12 vistas, 12 paquetes (27 procedimientos y
+        20 funciones), 7 triggers, los índices y los datos de prueba.
+  5. Al final debe aparecer:  "Datos de prueba cargados correctamente".
+
+  Nota: instalar.sql se puede volver a ejecutar cuando quiera reiniciar
+  la base de datos con los datos de prueba (borra y recrea todo).
+
+--------------------------------------------------------------------------
+ 6. VERIFICAR LA INSTALACIÓN (recomendado)
+--------------------------------------------------------------------------
+  1. Abra database\09_pruebas_y_conteo.sql y presione F5.
+  2. Revise la salida:
+       - Varias líneas "OK regla -> ORA-2000x: ..." : son pruebas que
+         DEBEN fallar con un mensaje controlado (reglas de negocio).
+       - Conteo de subprogramas: 27 PROCEDIMIENTO y 20 FUNCION.
+       - La última consulta (objetos inválidos) debe devolver 0 filas.
+
+--------------------------------------------------------------------------
+ 7. PREPARAR EL ENTORNO DE PYTHON
+--------------------------------------------------------------------------
+  En la terminal, dentro de la carpeta Nexora:
+
+    Windows (PowerShell o CMD):
+      python -m venv .venv
+      .venv\Scripts\activate
+      pip install -r requirements.txt
+
+    Linux/macOS:
+      python3 -m venv .venv
+      source .venv/bin/activate
+      pip install -r requirements.txt
+
+  Al activar el entorno, la línea de la terminal empieza con (.venv).
+  Se instalan dos paquetes: oracledb (conector oficial de Oracle, modo
+  "thin", no necesita Instant Client) y python-dotenv.
+
+  Si PowerShell no deja activar el entorno ("la ejecución de scripts
+  está deshabilitada"), ejecute una vez:
+      Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+  y vuelva a escribir .venv\Scripts\activate
+
+--------------------------------------------------------------------------
+ 8. CONFIGURAR LA CONEXIÓN DEL PROGRAMA (.env)
+--------------------------------------------------------------------------
+  1. Copie el archivo de ejemplo:
+        Windows:      copy .env.example .env
+        Linux/macOS:  cp .env.example .env
+  2. Abra .env con el Bloc de notas y deje así las líneas
+     (cambie XEPDB1 por el servicio que anotó en el paso 3):
+
+        NEXORA_DB_USER=nexora
+        NEXORA_DB_PASSWORD=Nexora2026
+        NEXORA_DB_DSN=localhost:1521/XEPDB1
+
+  3. Guarde el archivo.
+  El archivo .env NO se sube a GitHub porque contiene la contraseña.
+  El programa ya no trae la contraseña escrita en el código: si falta
+  el .env mostrará "Falta NEXORA_DB_PASSWORD".
+
+--------------------------------------------------------------------------
+ 9. EJECUTAR EL PROGRAMA
+--------------------------------------------------------------------------
+  Con el entorno virtual activo (paso 7) y dentro de la carpeta Nexora:
+
+      python main.py              -> interfaz gráfica (recomendada)
+      python main.py --consola    -> versión de consola (menús de texto)
+
+  (Linux/macOS: use python3 si "python" no existe.)
+
+--------------------------------------------------------------------------
+ 10. INICIAR SESIÓN
+--------------------------------------------------------------------------
+  Usuarios de prueba:
+
+    Usuario                     Contraseña      Rol
+    --------------------------  --------------  ----------------------
+    admin                       Admin2026       Administrador de TI
+    lmora, crojas, avargas      Tecnico2026     Técnico
+    jperez, msolis, kcastro     Empleado2026    Empleado
+    (y demás empleados)
+
+  Cada rol ve solo sus opciones:
+    - Administrador: panel resumen, tickets, empleados, departamentos,
+      técnicos, equipos, asignación de equipos, licencias y reportes.
+    - Técnico: sus tickets, la cola sin asignar, cambio de estado y
+      comentarios de seguimiento.
+    - Empleado: crear tickets y consultar sus solicitudes.
+
+  Después de 3 intentos fallidos, el inicio de sesión se bloquea 30 s.
+
+--------------------------------------------------------------------------
+ 11. RECORRIDO SUGERIDO PARA PROBAR (5 minutos)
+--------------------------------------------------------------------------
+  1. Entre como jperez: "+ Nuevo ticket", elija su laptop, prioridad ALTA.
+  2. Cierre sesión y entre como admin: en "Tickets" seleccione el ticket
+     y use "Asignar técnico" (se sugiere el de menor carga).
+  3. Entre como el técnico asignado: "Agregar comentario" y luego
+     "Cambiar estado" a RESUELTO.
+  4. Como admin: revise "Panel resumen", "Licencias" (vista "Vencen en los
+     próximos días") y "Reportes" > "Exportar a CSV".
+
+--------------------------------------------------------------------------
+ 12. PRUEBAS AUTOMÁTICAS DEL CÓDIGO PYTHON (no necesitan Oracle)
+--------------------------------------------------------------------------
+      python -m unittest discover -s tests -v
+
+  Deben terminar con "OK".
+
+--------------------------------------------------------------------------
+ 13. SOLUCIÓN DE PROBLEMAS
+--------------------------------------------------------------------------
+  "El servicio Oracle indicado (DSN) no existe"   (ORA-12514)
+      -> NEXORA_DB_DSN en .env no coincide con el servicio del paso 3.
+         Debe ser el mismo de la conexión NEXORA de SQL Developer.
+
+  "No hay un servidor Oracle escuchando..."       (ORA-12541)
+      -> El servicio de Oracle o el listener están detenidos (paso 2).
+
+  "Usuario o contraseña de la base de datos incorrectos" (ORA-01017)
+      -> Revise NEXORA_DB_USER y NEXORA_DB_PASSWORD en .env, o repita
+         el paso 3.
+
+  "Falta NEXORA_DB_PASSWORD"
+      -> No existe el archivo .env o no tiene esa línea (paso 8).
+
+  "ModuleNotFoundError: No module named 'oracledb'"
+      -> El entorno virtual no está activo. Repita:
+         .venv\Scripts\activate   y   pip install -r requirements.txt
+
+  "No module named 'tkinter'" (Linux)
+      -> sudo apt install python3-tk   (o use: python main.py --consola)
+
+  Error "ORA-04068 / el paquete se recompiló"
+      -> Vuelva a intentar la operación; ocurre si se reinstaló el
+         esquema con el programa abierto.
+
+  La base quedó con datos de prueba modificados
+      -> Ejecute otra vez database\instalar.sql (paso 5).
+==========================================================================

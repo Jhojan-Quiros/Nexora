@@ -188,11 +188,16 @@ CREATE INDEX ix_asig_eq_empleado    ON asignacion_equipo (id_empleado);
 CREATE INDEX ix_asig_eq_equipo      ON asignacion_equipo (id_equipo);
 CREATE INDEX ix_asig_lic_licencia   ON asignacion_licencia (id_licencia);
 CREATE INDEX ix_licencia_venc       ON licencia (fecha_vencimiento);
-CREATE INDEX ix_ticket_estado       ON ticket (estado);
+CREATE INDEX ix_ticket_estado_prior ON ticket (estado, prioridad);
 CREATE INDEX ix_ticket_tecnico      ON ticket (id_tecnico);
 CREATE INDEX ix_ticket_empleado     ON ticket (id_empleado);
 CREATE INDEX ix_ticket_equipo       ON ticket (id_equipo);
 CREATE INDEX ix_comentario_ticket   ON comentario_ticket (id_ticket);
+-- Semana 14: llaves foráneas que no tenían índice propio (evitan bloqueos de tabla
+-- completa al borrar o actualizar el registro padre y aceleran las consultas por destino)
+CREATE INDEX ix_asig_lic_empleado   ON asignacion_licencia (id_empleado);
+CREATE INDEX ix_asig_lic_equipo     ON asignacion_licencia (id_equipo);
+CREATE INDEX ix_comentario_tecnico  ON comentario_ticket (id_tecnico);
 
 -- ---------------------------------------------------------------------
 -- COMENTARIOS (alimentan el diccionario de datos de SQL Developer)
